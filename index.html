@@ -1,0 +1,581 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>縦書き目次メーカー</title>
+<style>
+:root{
+  --accent:#9e2b25;
+  --ink:#2b2620;
+  --line:#d8d2c6;
+  --bg:#f4f1ea;
+  --panel:#ffffff;
+  --muted:#6b6355;
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{
+  font-family:"Yu Gothic UI","Yu Gothic","Hiragino Kaku Gothic ProN","Meiryo","Noto Sans JP",sans-serif;
+  background:var(--bg); color:var(--ink);
+}
+header{
+  background:#fffdf8; border-bottom:1px solid var(--line);
+  padding:12px 20px; display:flex; align-items:baseline; gap:14px; flex-wrap:wrap;
+}
+header h1{
+  margin:0; font-size:20px; letter-spacing:.08em;
+  font-family:"Yu Mincho","YuMincho","Hiragino Mincho ProN","Noto Serif JP",serif;
+}
+header .sub{font-size:12px;color:var(--muted)}
+main{
+  display:flex; gap:18px; padding:18px; align-items:flex-start;
+  max-width:1280px; margin:0 auto;
+}
+#panel{
+  width:340px; flex:0 0 340px; background:var(--panel);
+  border:1px solid var(--line); border-radius:10px; padding:16px;
+  display:flex; flex-direction:column; gap:16px;
+  max-height:calc(100vh - 90px); overflow:auto;
+}
+#panel section{border-bottom:1px solid #eee7db; padding-bottom:14px}
+#panel section:last-child{border-bottom:none; padding-bottom:0}
+.sec{
+  font-size:12px; font-weight:bold; color:var(--muted);
+  letter-spacing:.06em; margin-bottom:8px;
+  display:flex; align-items:center; justify-content:space-between;
+}
+input[type=text],select{
+  width:100%; padding:7px 8px; font-size:14px;
+  border:1px solid #cfc7b8; border-radius:6px; background:#fff; color:var(--ink);
+}
+input[type=text]:focus,select:focus{outline:2px solid #d9b8b4; outline-offset:1px}
+input[type=checkbox]{width:15px;height:15px;accent-color:var(--accent)}
+input[type=range]{accent-color:var(--accent);height:20px}
+input:disabled,select:disabled{opacity:.45}
+.check{display:flex; align-items:center; gap:6px; font-size:13px; margin-top:8px}
+.field{display:block; font-size:12px; color:#6f6759; margin-top:10px}
+.field select{margin-top:4px}
+.rangeRow{display:flex; align-items:center; gap:8px; margin-top:4px}
+.rangeRow input[type=range]{flex:1}
+.val{font-size:12px; color:var(--muted); min-width:38px; text-align:right}
+#entryList{display:flex; flex-direction:column; gap:6px}
+.row{display:grid; grid-template-columns:1fr 60px auto; gap:5px; align-items:center}
+.row input{padding:6px 7px; font-size:13px}
+.ops{display:flex; gap:2px}
+.op{
+  width:24px; height:28px; border:1px solid #cfc7b8; background:#faf8f3;
+  border-radius:5px; cursor:pointer; font-size:12px; color:#5d5546; padding:0;
+}
+.op:hover{background:#f1ece1}
+.op.del{color:#a03a32}
+button{font-family:inherit}
+.small{
+  font-size:12px; padding:4px 10px; border:1px solid #cfc7b8;
+  background:#faf8f3; border-radius:6px; cursor:pointer;
+}
+.small:hover{background:#f1ece1}
+.btns{display:flex; flex-direction:column; gap:8px}
+.primary{
+  background:var(--accent); color:#fff; border:none; border-radius:8px;
+  padding:11px 12px; font-size:14px; cursor:pointer; font-weight:bold; letter-spacing:.04em;
+}
+.primary:hover{filter:brightness(1.08)}
+.row2{display:flex; gap:8px}
+.row2 button,.filebtn{
+  flex:1; padding:8px; font-size:13px; border:1px solid #cfc7b8;
+  background:#faf8f3; border-radius:7px; cursor:pointer; text-align:center; color:var(--ink);
+}
+.filebtn:hover,.row2 button:hover{background:#f1ece1}
+.note{font-size:11px; color:var(--muted); margin:2px 0 0; line-height:1.5}
+#stage{flex:1; min-width:0; display:flex; flex-direction:column; align-items:center}
+#preview{
+  width:100%; overflow:auto; max-height:calc(100vh - 150px);
+  background:#e9e4d8; border:1px solid var(--line); border-radius:10px; padding:16px;
+}
+#preview svg{display:block; margin:0 auto; box-shadow:0 3px 12px rgba(60,50,30,.18)}
+#meta{margin-top:8px; font-size:12px; color:var(--muted); text-align:center}
+@media (max-width:860px){
+  main{flex-direction:column}
+  #panel{width:100%; flex:auto; max-height:none}
+}
+</style>
+</head>
+<body>
+<header>
+  <h1>縦書き目次メーカー</h1>
+  <span class="sub">章タイトルとページ数から、文庫の目次のような縦書き目次を作成します</span>
+</header>
+<main>
+  <aside id="panel">
+    <section>
+      <div class="sec">書名</div>
+      <label class="check" style="margin-top:0"><input id="showTitle" type="checkbox" checked>書名を表示する</label>
+      <input id="bookTitle" type="text" placeholder="書名を入力" maxlength="40" style="margin-top:8px">
+      <label class="check"><input id="showToc" type="checkbox" checked>「目次」の文言を表示する</label>
+      <label class="field">書名の表示位置
+        <select id="titlePos">
+          <option value="vertical">縦書き(目次の先頭列)</option>
+          <option value="horizontal">横書き(目次の上)</option>
+        </select>
+      </label>
+    </section>
+    <section>
+      <div class="sec">表示</div>
+      <label class="field">書体
+        <select id="fontFamily">
+          <option value="mincho">明朝体</option>
+          <option value="gothic">ゴシック体</option>
+        </select>
+      </label>
+      <label class="field">文字サイズ
+        <div class="rangeRow">
+          <input id="fontSize" type="range" min="12" max="28" step="1">
+          <span id="fontSizeVal" class="val"></span>
+        </div>
+      </label>
+    </section>
+    <section>
+      <div class="sec">出力</div>
+      <label class="field" style="margin-top:0">用紙サイズ
+        <select id="paperSize">
+          <option value="a5">A5</option>
+          <option value="a6">A6</option>
+          <option value="b6">B6</option>
+        </select>
+      </label>
+      <label class="field">背景色
+        <select id="bgColor">
+          <option value="cream">クリーム</option>
+          <option value="white">白</option>
+        </select>
+      </label>
+      <label class="check"><input id="showFrame" type="checkbox" checked>外枠を表示する</label>
+    </section>
+    <section>
+      <div class="sec">章とページ <button id="btnAdd" class="small" type="button">＋ 章を追加</button></div>
+      <div id="entryList"></div>
+    </section>
+    <section class="btns">
+      <button id="btnPng" class="primary" type="button">PNG画像として書き出し</button>
+      <button id="btnPdf" class="primary" type="button">PDFとして書き出し</button>
+      <div class="row2">
+        <button id="btnJsonExport" type="button">JSON書き出し</button>
+        <label class="filebtn">JSON読み込み<input id="jsonFile" type="file" accept=".json,application/json" hidden></label>
+      </div>
+      <p class="note">入力内容はブラウザに自動保存されます。PNG/PDFは2倍解像度で書き出されます。</p>
+    </section>
+  </aside>
+  <section id="stage">
+    <div id="preview"></div>
+    <div id="meta"></div>
+  </section>
+</main>
+<script>
+(() => {
+'use strict';
+const LS_KEY = 'tategakiToc.v1';
+const NS = 'http://www.w3.org/2000/svg';
+const FONT_STACKS = {
+  mincho: "'Yu Mincho','YuMincho','Hiragino Mincho ProN','Hiragino Mincho Pro','Noto Serif JP','MS PMincho',serif",
+  gothic: "'Yu Gothic UI','Yu Gothic','Hiragino Kaku Gothic ProN','Meiryo','Noto Sans JP',sans-serif"
+};
+const SAMPLE = {
+  bookTitle: '星降る夜',
+  showTitle: true,
+  showFrame: true,
+  paper: 'a5',
+  bgColor: 'cream',
+  showToc: true,
+  titlePos: 'vertical',
+  font: 'mincho',
+  fontSize: 18,
+  entries: [
+    {title:'第一章　はじまり', page:'7'},
+    {title:'第二章　山と森', page:'43'},
+    {title:'第三章　海の声', page:'97'},
+    {title:'第四章　遠ざかる光', page:'151'},
+    {title:'終章　帰郷', page:'203'}
+  ]
+};
+
+const $ = id => document.getElementById(id);
+const previewEl = $('preview'), metaEl = $('meta'), listEl = $('entryList');
+const bookTitleEl = $('bookTitle'), showTocEl = $('showToc');
+const fontEl = $('fontFamily'), titlePosEl = $('titlePos');
+const fsEl = $('fontSize'), fsValEl = $('fontSizeVal');
+const paperEl = $('paperSize'), showTitleEl = $('showTitle'), showFrameEl = $('showFrame');
+const bgColorEl = $('bgColor');
+
+let state = loadState();
+
+function clamp(v,a,b){ return Math.max(a, Math.min(b, v)); }
+function normalize(s){
+  s = s || {};
+  return {
+    bookTitle: typeof s.bookTitle === 'string' ? s.bookTitle.slice(0,40) : '',
+    showToc: s.showToc !== false,
+    showTitle: s.showTitle !== false,
+    showFrame: s.showFrame !== false,
+    paper: ['a5','a6','b6'].includes(s.paper) ? s.paper : 'a5',
+    bgColor: s.bgColor === 'white' ? 'white' : 'cream',
+    titlePos: s.titlePos === 'horizontal' ? 'horizontal' : 'vertical',
+    font: s.font === 'gothic' ? 'gothic' : 'mincho',
+    fontSize: clamp(parseInt(s.fontSize,10) || 18, 12, 28),
+    entries: Array.isArray(s.entries) ? s.entries.slice(0,100).map(e => ({
+      title: typeof (e && e.title) === 'string' ? e.title.slice(0,60) : '',
+      page: typeof (e && e.page) === 'string' ? e.page.slice(0,10) : ''
+    })) : []
+  };
+}
+function loadState(){
+  try{
+    const raw = localStorage.getItem(LS_KEY);
+    if(!raw) return JSON.parse(JSON.stringify(SAMPLE));
+    return normalize(JSON.parse(raw));
+  }catch(e){ return JSON.parse(JSON.stringify(SAMPLE)); }
+}
+function save(){ try{ localStorage.setItem(LS_KEY, JSON.stringify(state)); }catch(e){} }
+
+/* ---------- レイアウト計算 ---------- */
+const PAPERS = {
+  a6: {label:'A6', w:105, h:148},
+  a5: {label:'A5', w:148, h:210},
+  b6: {label:'B6', w:128, h:182}
+};
+function computeLayout(st){
+  const fs = st.fontSize;
+  const fh = Math.round(fs * 1.45);          // 見出し(目次・書名)の文字サイズ
+  const lh = fs * 1.18, lhf = fh * 1.18;     // 1文字あたりの行高さ
+  const cw = Math.round(fs * 2.05);          // 項目1列の幅
+  const colGap = Math.round(fs * 0.55);      // 項目列の間隔
+  const headW = Math.round(fh * 1.7);        // 見出し列の幅
+  const headGap = Math.round(fs * 0.9);      // 見出しと項目の間隔
+  const entries = st.entries;
+  const titleHeights = entries.map(e => (e.title || '').length * lh);
+  const maxTitleH = titleHeights.length ? Math.max.apply(null, titleHeights) : 0;
+
+  let contentH = Math.max(Math.round(fs * 14), Math.round(maxTitleH + fs * 4.4));
+  const showTitleV = st.showTitle && st.titlePos === 'vertical' && st.bookTitle;
+  const bookTitleH = showTitleV ? st.bookTitle.length * lhf : 0;
+  contentH = Math.max(contentH, Math.round(bookTitleH + fs * 1.0));
+
+  const cols = [];
+  if(entries.length){
+    if(showTitleV) cols.push({kind:'booktitle', w:headW, gap:headGap});
+    if(st.showToc) cols.push({kind:'toc', w:headW, gap:headGap});
+    entries.forEach((e,i) => cols.push({kind:'entry', w:cw, gap:(i === entries.length-1 ? 0 : colGap), index:i}));
+  }else{
+    cols.push({kind:'empty', w:0, gap:0});
+  }
+  const colsW = cols.reduce((s,c) => s + c.w + c.gap, 0);
+  let blockW = colsW;
+  if(!entries.length) blockW = Math.max(blockW, Math.round(fs * 19));
+  const topExtra = (st.showTitle && st.titlePos === 'horizontal' && st.bookTitle) ? Math.round(fh * 2.1) : 0;
+  if(topExtra) blockW = Math.max(blockW, Math.round(st.bookTitle.length * fh * 1.05));
+  const blockH = topExtra + contentH;
+
+  // 用紙は固定サイズ(96dpi換算)。内容ブロックは章数に応じて自動縮尺し、中央に配置
+  const p = PAPERS[st.paper] || PAPERS.a5;
+  const W = Math.round(p.w * 96 / 25.4), H = Math.round(p.h * 96 / 25.4);
+  const m = Math.round(Math.min(W, H) * 0.075);
+  const frameInset = Math.round(Math.min(W, H) * 0.045);
+  let s = Math.min(1, (W - 2*m) / blockW, (H - 2*m) / blockH);
+  s = Math.max(s, 0.15);
+  const tx = (W - blockW * s) / 2, ty = (H - blockH * s) / 2;
+  return {fs,fh,lh,lhf,cw,colGap,headW,headGap,entries,titleHeights,contentH,cols,colsW,blockW,blockH,topExtra,W,H,m,frameInset,s,tx,ty,paperLabel:p.label};
+}
+
+/* ---------- SVG構築 ---------- */
+function el(name, attrs){
+  const e = document.createElementNS(NS, name);
+  for(const k in attrs) e.setAttribute(k, attrs[k]);
+  return e;
+}
+function addVT(svg, text, cx, top, size, lh, fill){
+  const chars = Array.from(text || '');
+  chars.forEach((ch, i) => {
+    if(ch === '' || ch === ' ' || ch === '\u3000') return; // 空字でも送り続ける
+    const t = el('text', {x:cx, y:(top + i*lh + size*0.9), 'text-anchor':'middle', 'font-size':size, fill:fill});
+    t.textContent = ch;
+    svg.appendChild(t);
+  });
+}
+function drawColumn(svg, c, cx, contentTop, L, st, ink){
+  if(c.kind === 'empty'){
+    const t = el('text', {x:L.blockW/2, y:(L.topExtra + L.contentH/2), 'text-anchor':'middle', 'font-size':L.fs, fill:'#a09786'});
+    t.textContent = '左のフォームから章を追加してください';
+    svg.appendChild(t);
+    return;
+  }
+  if(c.kind === 'toc'){ addVT(svg, '目次', cx, contentTop, L.fh, L.lhf, ink); return; }
+  if(c.kind === 'booktitle'){ addVT(svg, st.bookTitle, cx, contentTop, L.fh, L.lhf, ink); return; }
+
+  const e = st.entries[c.index];
+  addVT(svg, e.title || '', cx, contentTop, L.fs, L.lh, ink);
+  const bottomY = contentTop + L.contentH;
+  const pageY = bottomY - L.fs * 0.4;
+  if(e.page){
+    const t = el('text', {x:cx, y:pageY, 'text-anchor':'middle', 'font-size':L.fs, fill:ink});
+    t.textContent = e.page;
+    svg.appendChild(t);
+  }
+  // 点リーダー(縦に並んだ丸)
+  const titleBottom = contentTop + L.titleHeights[c.index];
+  const avail = (pageY - L.fs * 1.0) - (titleBottom + L.fs * 0.6);
+  if(avail >= L.fs * 0.7){
+    const sp = L.fs * 1.05;
+    const n = Math.floor(avail / sp) + 1;
+    const block = (n - 1) * sp;
+    const y0 = titleBottom + L.fs * 0.6 + (avail - block) / 2;
+    for(let k = 0; k < n; k++){
+      svg.appendChild(el('circle', {cx:cx, cy:(y0 + k*sp), r:L.fs * 0.075, fill:'#6b6355'}));
+    }
+  }
+}
+function buildSVG(st, L){
+  const svg = el('svg', {
+    xmlns:NS, width:L.W, height:L.H, viewBox:'0 0 ' + L.W + ' ' + L.H,
+    'font-family':FONT_STACKS[st.font]
+  });
+  svg.appendChild(el('rect', {x:0, y:0, width:L.W, height:L.H, fill:(st.bgColor === 'white' ? '#ffffff' : '#faf7f1')}));
+  if(st.showFrame){
+    svg.appendChild(el('rect', {
+      x:L.frameInset, y:L.frameInset, width:L.W - 2*L.frameInset, height:L.H - 2*L.frameInset,
+      fill:'none', stroke:'#b7ad9c', 'stroke-width':1
+    }));
+  }
+  const ink = '#2b2620';
+  const g = el('g', {transform:'translate(' + L.tx + ' ' + L.ty + ') scale(' + L.s + ')'});
+  if(st.showTitle && st.titlePos === 'horizontal' && st.bookTitle){
+    const t = el('text', {x:L.blockW/2, y:(L.fh * 0.95), 'text-anchor':'middle', 'font-size':L.fh, fill:ink});
+    t.textContent = st.bookTitle;
+    g.appendChild(t);
+  }
+  const contentTop = L.topExtra;
+  let cursor = L.blockW - (L.blockW - L.colsW) / 2;
+  for(const c of L.cols){
+    const cx = cursor - c.w / 2;
+    drawColumn(g, c, cx, contentTop, L, st, ink);
+    cursor -= c.w + c.gap;
+  }
+  svg.appendChild(g);
+  return svg;
+}
+
+/* ---------- 描画・UI ---------- */
+function render(){
+  const L = computeLayout(state);
+  const svg = buildSVG(state, L);
+  previewEl.innerHTML = '';
+  previewEl.appendChild(svg);
+  const scaleNote = L.s < 0.995 ? ' 自動縮尺' + Math.round(L.s * 100) + '%' : '';
+  metaEl.textContent = L.paperLabel + '用紙 ' + L.W + '×' + L.H + ' px' + scaleNote + '(2倍書き出し: ' + (L.W*2) + '×' + (L.H*2) + ' px)';
+}
+function syncControls(){
+  bookTitleEl.value = state.bookTitle;
+  showTitleEl.checked = state.showTitle;
+  showTocEl.checked = state.showToc;
+  fontEl.value = state.font;
+  titlePosEl.value = state.titlePos;
+  fsEl.value = state.fontSize;
+  fsValEl.textContent = state.fontSize + 'px';
+  paperEl.value = state.paper;
+  showFrameEl.checked = state.showFrame;
+  bgColorEl.value = state.bgColor;
+  updateTitleEnabled();
+}
+function updateTitleEnabled(){
+  bookTitleEl.disabled = !state.showTitle;
+  titlePosEl.disabled = !state.showTitle;
+}
+function renderEntryList(){
+  listEl.innerHTML = '';
+  state.entries.forEach((e, i) => {
+    const row = document.createElement('div');
+    row.className = 'row';
+    row.dataset.i = i;
+    const t = document.createElement('input');
+    t.type = 'text'; t.className = 'ti'; t.placeholder = '章タイトル'; t.value = e.title; t.maxLength = 60;
+    const p = document.createElement('input');
+    p.type = 'text'; p.className = 'pi'; p.placeholder = '頁'; p.value = e.page; p.maxLength = 10; p.inputMode = 'numeric';
+    const ops = document.createElement('div');
+    ops.className = 'ops';
+    ops.innerHTML = '<button class="op up" type="button" title="上へ移動">↑</button>' +
+                    '<button class="op dn" type="button" title="下へ移動">↓</button>' +
+                    '<button class="op del" type="button" title="削除">✕</button>';
+    row.appendChild(t); row.appendChild(p); row.appendChild(ops);
+    listEl.appendChild(row);
+  });
+}
+
+listEl.addEventListener('input', ev => {
+  const row = ev.target.closest('.row'); if(!row) return;
+  const i = +row.dataset.i;
+  if(ev.target.classList.contains('ti')) state.entries[i].title = ev.target.value;
+  else if(ev.target.classList.contains('pi')) state.entries[i].page = ev.target.value;
+  save(); render();
+});
+listEl.addEventListener('click', ev => {
+  const b = ev.target.closest('button'); if(!b) return;
+  const i = +b.closest('.row').dataset.i;
+  if(b.classList.contains('del')){
+    state.entries.splice(i, 1);
+  }else if(b.classList.contains('up')){
+    if(i > 0){ const a = state.entries[i-1]; state.entries[i-1] = state.entries[i]; state.entries[i] = a; }
+  }else if(b.classList.contains('dn')){
+    if(i < state.entries.length - 1){ const a = state.entries[i+1]; state.entries[i+1] = state.entries[i]; state.entries[i] = a; }
+  }
+  save(); renderEntryList(); render();
+});
+$('btnAdd').addEventListener('click', () => {
+  state.entries.push({title:'', page:''});
+  save(); renderEntryList(); render();
+  const rows = listEl.querySelectorAll('.row');
+  const last = rows[rows.length - 1];
+  if(last) last.querySelector('.ti').focus();
+});
+bookTitleEl.addEventListener('input', () => { state.bookTitle = bookTitleEl.value; save(); render(); });
+showTocEl.addEventListener('change', () => { state.showToc = showTocEl.checked; save(); render(); });
+showTitleEl.addEventListener('change', () => { state.showTitle = showTitleEl.checked; save(); updateTitleEnabled(); render(); });
+showFrameEl.addEventListener('change', () => { state.showFrame = showFrameEl.checked; save(); render(); });
+bgColorEl.addEventListener('change', () => { state.bgColor = bgColorEl.value === 'white' ? 'white' : 'cream'; save(); render(); });
+paperEl.addEventListener('change', () => { state.paper = ['a5','a6','b6'].includes(paperEl.value) ? paperEl.value : 'a5'; save(); render(); });
+fontEl.addEventListener('change', () => { state.font = fontEl.value === 'gothic' ? 'gothic' : 'mincho'; save(); render(); });
+titlePosEl.addEventListener('change', () => { state.titlePos = titlePosEl.value === 'horizontal' ? 'horizontal' : 'vertical'; save(); render(); });
+fsEl.addEventListener('input', () => {
+  state.fontSize = +fsEl.value; fsValEl.textContent = fsEl.value + 'px';
+  save(); render();
+});
+
+/* ---------- 共通: ラスタライズ / ダウンロード ---------- */
+function fileBase(st){
+  return ((st.showTitle && st.bookTitle) ? st.bookTitle : '目次').replace(/[\\/:*?"<>|]/g, '') || '目次';
+}
+function downloadBlob(blob, name){
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+}
+async function rasterize(st){
+  const L = computeLayout(st);
+  const svg = buildSVG(st, L);
+  const str = new XMLSerializer().serializeToString(svg);
+  const url = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(str);
+  const img = new Image();
+  await new Promise((res, rej) => {
+    img.onload = res;
+    img.onerror = () => rej(new Error('SVG画像の読み込みに失敗しました'));
+    img.src = url;
+  });
+  const scale = 2;
+  const c = document.createElement('canvas');
+  c.width = Math.round(L.W * scale);
+  c.height = Math.round(L.H * scale);
+  const g = c.getContext('2d');
+  g.scale(scale, scale);
+  g.drawImage(img, 0, 0, L.W, L.H);
+  return {canvas: c, L};
+}
+
+/* ---------- PNG書き出し ---------- */
+async function exportPNG(){
+  try{
+    const {canvas} = await rasterize(state);
+    const blob = await new Promise(res => canvas.toBlob(res, 'image/png'));
+    if(!blob) throw new Error('PNGの生成に失敗しました');
+    downloadBlob(blob, fileBase(state) + '-目次.png');
+  }catch(err){
+    alert('PNG書き出しに失敗しました: ' + err.message);
+  }
+}
+
+/* ---------- PDF書き出し ---------- */
+/* ラスタライズ画像(JPEG)を1ページのPDFに組み込む(外部ライブラリ不要) */
+function buildPDF(jpeg, imgW, imgH, pageW, pageH){
+  const enc = s => new TextEncoder().encode(s);
+  const chunks = [];
+  const offsets = [];
+  let pos = 0;
+  const add = u8 => { chunks.push(u8); pos += u8.length; };
+  const addStr = s => add(enc(s));
+  addStr('%PDF-1.4\n');
+  add(new Uint8Array([0x25, 0xE2, 0xE3, 0xCF, 0xD3, 0x0A])); // バイナリコメントマーカー
+  offsets[0] = pos; addStr('1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n');
+  offsets[1] = pos; addStr('2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n');
+  offsets[2] = pos; addStr('3 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ' + pageW.toFixed(2) + ' ' + pageH.toFixed(2) + '] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>\nendobj\n');
+  offsets[3] = pos;
+  addStr('4 0 obj\n<< /Type /XObject /Subtype /Image /Width ' + imgW + ' /Height ' + imgH + ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' + jpeg.length + ' >>\nstream\n');
+  add(jpeg);
+  addStr('\nendstream\nendobj\n');
+  offsets[4] = pos;
+  const content = 'q ' + pageW.toFixed(2) + ' 0 0 ' + pageH.toFixed(2) + ' 0 0 cm /Im0 Do Q';
+  addStr('5 0 obj\n<< /Length ' + content.length + ' >>\nstream\n' + content + '\nendstream\nendobj\n');
+  const xrefPos = pos;
+  addStr('xref\n0 6\n0000000000 65535 f \n');
+  for(let i = 0; i < 5; i++) addStr(String(offsets[i]).padStart(10, '0') + ' 00000 n \n');
+  addStr('trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n' + xrefPos + '\n%%EOF');
+  let total = 0;
+  for(const c of chunks) total += c.length;
+  const out = new Uint8Array(total);
+  let o = 0;
+  for(const c of chunks){ out.set(c, o); o += c.length; }
+  return out;
+}
+async function exportPDF(){
+  try{
+    const {canvas} = await rasterize(state);
+    const blob = await new Promise(res => canvas.toBlob(res, 'image/jpeg', 0.95));
+    if(!blob) throw new Error('画像の生成に失敗しました');
+    const jpeg = new Uint8Array(await blob.arrayBuffer());
+    const p = PAPERS[state.paper] || PAPERS.a5;
+    const ptW = p.w * 72 / 25.4, ptH = p.h * 72 / 25.4;
+    const pdf = buildPDF(jpeg, canvas.width, canvas.height, ptW, ptH);
+    downloadBlob(new Blob([pdf], {type:'application/pdf'}), fileBase(state) + '-目次.pdf');
+  }catch(err){
+    alert('PDF書き出しに失敗しました: ' + err.message);
+  }
+}
+$('btnPng').addEventListener('click', exportPNG);
+$('btnPdf').addEventListener('click', exportPDF);
+
+/* ---------- JSON入出力 ---------- */
+$('btnJsonExport').addEventListener('click', () => {
+  const blob = new Blob([JSON.stringify(state, null, 2)], {type:'application/json'});
+  const base = fileBase(state);
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = base + '-目次データ.json';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+});
+$('jsonFile').addEventListener('change', ev => {
+  const f = ev.target.files && ev.target.files[0];
+  if(!f) return;
+  const r = new FileReader();
+  r.onload = () => {
+    try{
+      state = normalize(JSON.parse(r.result));
+      syncControls(); renderEntryList(); render(); save();
+    }catch(e){
+      alert('JSONを読み込めませんでした。形式を確認してください。');
+    }
+    ev.target.value = '';
+  };
+  r.readAsText(f);
+});
+
+/* ---------- 初期化 ---------- */
+syncControls();
+renderEntryList();
+render();
+})();
+</script>
+</body>
+</html>
